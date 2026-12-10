@@ -1,6 +1,6 @@
 # Sakay Iloilo
 
-Sakay Iloilo helps commuters, students, tourists, and first-time riders choose the right jeepney or shuttle in Iloilo City, Philippines. It is available as a Next.js website and a React Native app for Android. [Open the web app](https://sakay-iloilo.arcaneecho4.chatgpt.site/)
+Sakay Iloilo helps commuters, students, tourists, and first-time riders choose the right jeepney or shuttle in Iloilo City, Philippines. It is available as a Next.js website and a React Native app for Android. [Open the web app](https://sakay-iloilo-ten.vercel.app/)
 
 ## About
 
