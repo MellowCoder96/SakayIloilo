@@ -1,6 +1,6 @@
 {
   "name": "sakay-iloilo-android",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "main": "index.ts",
   "packageManager": "bun@1.4.5",
@@ -15,6 +15,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "55.0.32",
     "expo-dev-client": "55.0.41",
+    "expo-location": "~55.1.15",
     "expo-status-bar": "55.0.6",
     "expo-system-ui": "~55.0.22",
     "lucide-react-native": "^0.577.0",

@@ -19,6 +19,7 @@ The app helps riders make decisions before boarding. Each trip shows which vehic
 - **Trip Planner.** Search for your origin and destination by landmark and compare up to three suggested rides.
 - **Step-by-Step Ride Instructions.** See your loading area, route number, signboard direction, transfer point if needed, and drop-off landmark.
 - **Interactive Route Map.** Follow the selected trip using colored route lines, numbered pins, and animated dashes that show travel direction. Pause or resume the animation from the map controls.
+- **My Location.** Select the crosshair on the map to show your position as a blue dot. Your browser asks for permission, and the site must run on HTTPS or localhost.
 - **Route Explorer.** Browse all 10 mapped routes and view their landmark stops in either direction.
 - **Three Map Styles.** Switch between OpenStreetMap, CARTO, and OpenStreetMap 3D while keeping your selected route in view.
 - **Jeepney Directory.** Search 25 published Iloilo City jeepney routes by route number, landmark, or older route name. Open a route to see its key landmarks and source.

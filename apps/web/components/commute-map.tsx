@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import gsap from "gsap";
 import type { FeatureCollection, LineString } from "geojson";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
@@ -538,6 +538,8 @@ export default function CommuteMap({
   onReady,
   onUnavailable,
 }: MapPanelProps) {
+  const [location, setLocation] = useState<GeolocationCoordinates | null>(null);
+  const [locationStatus, setLocationStatus] = useState("");
   const data = useMemo<FeatureCollection<LineString, LineProperties>>(
     () => ({
       type: "FeatureCollection",
@@ -579,6 +581,9 @@ export default function CommuteMap({
             showZoom
             showCompass={basemap === "osm-3d"}
             showFullscreen
+            showLocate
+            onLocate={setLocation}
+            onLocationStatus={setLocationStatus}
           />
           <MapReadySignal onReady={onReady} />
           <RouteLayers
@@ -632,8 +637,29 @@ export default function CommuteMap({
             onEditPin={onEditPin}
             onRemovePin={onRemovePin}
           />
+          {location && (
+            <MapMarker
+              longitude={location.longitude}
+              latitude={location.latitude}
+              className="!pointer-events-none"
+            >
+              <MarkerContent className="!cursor-default">
+                <span
+                  role="img"
+                  aria-label="Your last reported location"
+                  className="block size-4 rounded-full border-2 border-white bg-blue-600 ring-4 ring-blue-600/30"
+                />
+              </MarkerContent>
+            </MapMarker>
+          )}
         </Map>
       </div>
+      <p
+        role="status"
+        className={locationStatus ? "px-4 py-2 text-sm text-muted-foreground" : "sr-only"}
+      >
+        {locationStatus}
+      </p>
     </MapBoundary>
   );
 }

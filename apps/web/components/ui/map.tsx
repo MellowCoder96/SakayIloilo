@@ -866,7 +866,9 @@ type MapControlsProps = {
   /** Additional CSS classes for the controls container */
   className?: string;
   /** Callback with user coordinates when located */
-  onLocate?: (coords: { longitude: number; latitude: number }) => void;
+  onLocate?: (coords: GeolocationCoordinates) => void;
+  /** Feedback to show near the map when a location request changes state */
+  onLocationStatus?: (message: string) => void;
 };
 
 const positionClasses = {
@@ -899,6 +901,7 @@ function ControlButton({
     <button
       onClick={onClick}
       aria-label={label}
+      title={label}
       type="button"
       className={cn(
         "flex size-8 items-center justify-center transition-colors",
@@ -922,9 +925,13 @@ function MapControls({
   showFullscreen = false,
   className,
   onLocate,
+  onLocationStatus,
 }: MapControlsProps) {
-  const { map } = useMap();
+  const { map, isLoaded } = useMap();
   const [waitingForLocation, setWaitingForLocation] = useState(false);
+  const locating = useRef(false);
+
+  useEffect(() => () => { locating.current = false; }, []);
 
   const handleZoomIn = useCallback(() => {
     map?.zoomTo(map.getZoom() + 1, { duration: 300 });
@@ -939,31 +946,48 @@ function MapControls({
   }, [map]);
 
   const handleLocate = useCallback(() => {
-    if (!("geolocation" in navigator)) return;
+    if (!map || !isLoaded || locating.current) return;
+    if (!window.isSecureContext) {
+      onLocationStatus?.("Open this site over HTTPS to use your location.");
+      return;
+    }
+    if (!navigator.geolocation) {
+      onLocationStatus?.("This browser does not support location.");
+      return;
+    }
+    locating.current = true;
     setWaitingForLocation(true);
+    onLocationStatus?.("Finding your location…");
+
+    const finish = () => {
+      if (!locating.current) return false;
+      locating.current = false;
+      setWaitingForLocation(false);
+      return true;
+    };
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords = {
-          longitude: pos.coords.longitude,
-          latitude: pos.coords.latitude,
-        };
-        map?.flyTo({
+      ({ coords }) => {
+        if (!finish()) return;
+        map.flyTo({
           center: [coords.longitude, coords.latitude],
           zoom: 14,
-          duration: 1500,
+          duration: 500,
         });
         onLocate?.(coords);
-        setWaitingForLocation(false);
+        onLocationStatus?.(`Location shown on the map. Accuracy is about ${Math.max(1, Math.round(coords.accuracy))} m.`);
       },
       (error) => {
-        console.error("Error getting location:", error);
-        setWaitingForLocation(false);
+        if (!finish()) return;
+        if (error.code === error.PERMISSION_DENIED) {
+          onLocationStatus?.("Allow location access in your browser settings, then try again.");
+        } else {
+          onLocationStatus?.("Couldn’t find your location. Check your device’s location settings and try again.");
+        }
       },
-      // Without a timeout the spec default is Infinity: a dismissed permission
-      // prompt would leave the button disabled forever.
-      { timeout: 10000 },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
     );
-  }, [map, onLocate]);
+  }, [map, isLoaded, onLocate, onLocationStatus]);
 
   const handleFullscreen = useCallback(() => {
     const container = map?.getContainer();
@@ -1002,8 +1026,8 @@ function MapControls({
         <ControlGroup>
           <ControlButton
             onClick={handleLocate}
-            label="Find my location"
-            disabled={waitingForLocation}
+            label={waitingForLocation ? "Finding your location" : "My location"}
+            disabled={waitingForLocation || !isLoaded}
           >
             {waitingForLocation ? (
               <Loader2 className="size-4 animate-spin" />

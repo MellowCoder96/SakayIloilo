@@ -9,6 +9,7 @@
         "@react-native-async-storage/async-storage": "2.2.0",
         "expo": "55.0.32",
         "expo-dev-client": "55.0.41",
+        "expo-location": "~55.1.15",
         "expo-status-bar": "55.0.6",
         "expo-system-ui": "~55.0.22",
         "lucide-react-native": "^0.577.0",
@@ -582,6 +583,8 @@
     "expo-json-utils": ["expo-json-utils@55.0.2", "", {}, "sha512-QJMOZOPOG7CTnKcrdVaiummn2va1MCO56z++eyWkDv3GBRODldM6MFMDf/jTREWthFc2Nxo6TuyWRrEV9S6n/Q=="],
 
     "expo-keep-awake": ["expo-keep-awake@55.0.8", "", { "peerDependencies": { "expo": "*", "react": "*" } }, "sha512-PfIpMfM+STOBwkR5XOE+yVtER86c44MD+W8QD8JxuO0sT9pF7Y1SJYakWlpvX8xsGA+bjKLxftm9403s9kQhKA=="],
+
+    "expo-location": ["expo-location@55.1.15", "", { "dependencies": { "@expo/image-utils": "^0.8.17" }, "peerDependencies": { "expo": "*" } }, "sha512-4wTDpVZg2/ZH4FnLkobY+PeIrfPz0uFTQqx7LIkxgviucNcRUPGstODBd+XRBOd8mIU1tN1vf6TSs8qEzOOJAw=="],
 
     "expo-manifests": ["expo-manifests@55.0.21", "", { "dependencies": { "expo-json-utils": "~55.0.2" }, "peerDependencies": { "expo": "*" } }, "sha512-Eu27Ia6v2Ev4i7AoswypTcqhWTKmyjd8t8cwznK3HkDQqhfHsAQIeBxSwiLmErS25iD5NsQ4C3+w/2TZdLABhQ=="],
 

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sakay Iloilo",
     "slug": "sakay-iloilo-android",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,7 +11,7 @@
     ],
     "android": {
       "package": "com.sakayiloilo.mobile",
-      "versionCode": 6,
+      "versionCode": 7,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
@@ -24,6 +24,7 @@
     },
     "plugins": [
       "@maplibre/maplibre-react-native",
+      "expo-location",
       "./plugins/with-gradle.cjs"
     ]
   }

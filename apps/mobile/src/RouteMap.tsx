@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, AppState, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from "@maplibre/maplibre-react-native";
 import { MapPin } from "lucide-react-native";
+import { Accuracy, getCurrentPositionAsync, hasServicesEnabledAsync, requestForegroundPermissionsAsync, type LocationObjectCoords } from "expo-location";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Polyline, Text as SvgText } from "react-native-svg";
 import type { FeatureCollection, LineString } from "geojson";
@@ -87,8 +88,15 @@ export function RouteMap({ drawing, description, selectedFrom, selectedTo }: {
   const [placing, setPlacing] = useState(false);
   const [draft, setDraft] = useState<PinDraft | null>(null);
   const [landmark, setLandmark] = useState<Stop | null>(null);
+  const [location, setLocation] = useState<LocationObjectCoords | null>(null);
+  const [locationStatus, setLocationStatus] = useState("");
+  const [locating, setLocating] = useState(false);
   const { pins, ready: pinsReady, busy, error } = useSavedPins();
   const camera = useRef<CameraRef>(null);
+  const locationRequest = useRef(false);
+  const focusedLocation = useRef<LocationObjectCoords | null>(null);
+
+  useEffect(() => () => { locationRequest.current = false; }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -118,6 +126,12 @@ export function RouteMap({ drawing, description, selectedFrom, selectedTo }: {
     });
   }, [bounds, basemap, fitRequest, outline, readyStyle]);
 
+  useEffect(() => {
+    if (!location || outline || readyStyle !== basemap || focusedLocation.current === location || !camera.current) return;
+    camera.current.jumpTo({ center: [location.longitude, location.latitude], zoom: 14 });
+    focusedLocation.current = location;
+  }, [location, outline, readyStyle, basemap]);
+
   const animated = data.features.some((line) => line.properties.animate);
   const numbered = drawing.markers.filter((marker) => marker.number !== undefined);
   const canPlace = pinsReady && !busy && pins.length < maxUserPins && !outline && readyStyle === basemap;
@@ -125,6 +139,43 @@ export function RouteMap({ drawing, description, selectedFrom, selectedTo }: {
   function placePin([longitude, latitude]: Position) {
     setDraft({ longitude, latitude });
     setPlacing(false);
+  }
+
+  async function locate() {
+    if (locationRequest.current) return;
+    locationRequest.current = true;
+    setLocating(true);
+    setLocationStatus("Finding your location…");
+    try {
+      const permission = await requestForegroundPermissionsAsync();
+      if (!locationRequest.current) return;
+      if (!permission.granted) {
+        setLocationStatus("Allow location access for Sakay Iloilo in Android settings, then try again.");
+        return;
+      }
+      const enabled = await hasServicesEnabledAsync();
+      if (!locationRequest.current) return;
+      if (!enabled) {
+        setLocationStatus("Turn on Location in Android settings, then try again.");
+        return;
+      }
+      const { coords } = await getCurrentPositionAsync({
+        accuracy: Accuracy.High,
+        timeInterval: 0,
+        mayShowUserSettingsDialog: false,
+      });
+      if (!locationRequest.current) return;
+      setLocation(coords);
+      const meters = coords.accuracy === null ? null : Math.max(1, Math.round(coords.accuracy));
+      setLocationStatus(meters === null ? "Location shown on the map." : `Location shown on the map. Accuracy is about ${meters} m.`);
+    } catch {
+      if (locationRequest.current) setLocationStatus("Couldn’t find your location. Try again where your device can get a signal.");
+    } finally {
+      if (locationRequest.current) {
+        locationRequest.current = false;
+        setLocating(false);
+      }
+    }
   }
 
   return <View style={ui.card}>
@@ -144,7 +195,10 @@ export function RouteMap({ drawing, description, selectedFrom, selectedTo }: {
     <View style={ui.wrap}>
       <Choice label={placing ? "Cancel placement" : "Add a pin"} disabled={!placing && !canPlace}
         onPress={() => setPlacing((value) => !value)} />
+      {!outline && <Choice label={locating ? "Finding your location…" : "My location"}
+        onPress={() => { void locate(); }} disabled={locating || readyStyle !== basemap} />}
     </View>
+    {!outline && locationStatus && <Text accessibilityLiveRegion="polite" style={ui.muted}>{locationStatus}</Text>}
     {placing && <Text accessibilityLiveRegion="polite" style={ui.muted}>Tap a location on the map to place your pin.</Text>}
     {!outline && !placing && <Text style={ui.muted}>
       Drag to move the map. Pinch to zoom or twist with two fingers to rotate.
@@ -197,6 +251,18 @@ export function RouteMap({ drawing, description, selectedFrom, selectedTo }: {
             </View>
           </Marker>;
         })}
+        {location && <GeoJSONSource id="sakay-my-location" data={{
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Point", coordinates: [location.longitude, location.latitude] },
+        }}>
+          <Layer id="my-location-halo" type="circle" paint={{
+            "circle-radius": 11, "circle-color": "#2563EB", "circle-opacity": 0.28,
+          }} />
+          <Layer id="my-location-dot" type="circle" paint={{
+            "circle-radius": 6, "circle-color": "#2563EB", "circle-stroke-color": "#FFF", "circle-stroke-width": 2,
+          }} />
+        </GeoJSONSource>}
       </Map>}
       {!outline && readyStyle !== basemap && (
         <View pointerEvents="none" accessibilityLiveRegion="polite" style={styles.mapLoading}>
