@@ -79,9 +79,15 @@ function RideStep({ ride, index, transfer }: { ride: Ride; index: number; transf
   </View>;
 }
 
-export function Planner({ request, visible }: { request: TripRequest | null; visible: boolean }) {
-  const [origin, setOrigin] = useState<Stop | null>(null);
-  const [destination, setDestination] = useState<Stop | null>(null);
+export type LandmarkSelection = { from: Stop | null; to: Stop | null };
+
+export function Planner({ request, visible, selection, onSelectionChange }: {
+  request: TripRequest | null;
+  visible: boolean;
+  selection: LandmarkSelection;
+  onSelectionChange: (selection: LandmarkSelection) => void;
+}) {
+  const { from: origin, to: destination } = selection;
   const [field, setField] = useState<Field | null>(null);
   const [trip, setTrip] = useState<Trip | null>(null);
   const [option, setOption] = useState(0);
@@ -105,14 +111,12 @@ export function Planner({ request, visible }: { request: TripRequest | null; vis
   useEffect(() => {
     if (!request || lastRequest.current === request) return;
     lastRequest.current = request;
-    setOrigin(request.from);
-    setDestination(request.to);
+    onSelectionChange({ from: request.from, to: request.to });
     plan(request.from, request.to, request.route);
-  }, [request]);
+  }, [request, onSelectionChange]);
 
   function choose(which: Field, stop: Stop) {
-    if (which === "origin") setOrigin(stop);
-    else setDestination(stop);
+    onSelectionChange(which === "origin" ? { ...selection, from: stop } : { ...selection, to: stop });
     setField(null);
     setTrip(null);
     setError("");
@@ -133,8 +137,7 @@ export function Planner({ request, visible }: { request: TripRequest | null; vis
           <LandmarkField field="origin" value={origin} onPress={() => setField("origin")} />
           <Pressable accessibilityRole="button" accessibilityLabel="Swap starting point and destination"
             onPress={() => {
-              setOrigin(destination);
-              setDestination(origin);
+              onSelectionChange({ from: destination, to: origin });
               setError("");
               if (trip && origin && destination) plan(destination, origin);
             }} style={({ pressed }) => [styles.swap, pressed && ui.pressed]}>
@@ -168,7 +171,8 @@ export function Planner({ request, visible }: { request: TripRequest | null; vis
         </>}
       </View>}
       {visible && trip && drawing && <View onLayout={(event) => { mapY.current = event.nativeEvent.layout.y; }}>
-        <RouteMap drawing={drawing} description={nameOf(trip.from) + " → " + nameOf(trip.to)} />
+        <RouteMap drawing={drawing} description={nameOf(trip.from) + " → " + nameOf(trip.to)}
+          selectedFrom={trip.from} selectedTo={trip.to} />
       </View>}
     </ScrollView>
     {field && <LandmarkPicker key={field} field={field} onClose={() => setField(null)} onSelect={(stop) => choose(field, stop)} />}

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, BackHandler, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { BookOpen, BusFront, Map, Route as RouteIcon } from "lucide-react-native";
-import { Planner, type TripRequest } from "./src/Planner";
+import { Planner, type LandmarkSelection, type TripRequest } from "./src/Planner";
 import { Directory, Guide } from "./src/Directory";
 import { MapExplorer } from "./src/MapExplorer";
 import { SavedPinsProvider } from "./src/SavedPins";
@@ -25,6 +25,9 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("plan");
   const [request, setRequest] = useState<TripRequest | null>(null);
   const [welcome, setWelcome] = useState<boolean | null>(null);
+  const [selection, setSelection] = useState<LandmarkSelection>({ from: null, to: null });
+  const [prepared, setPrepared] = useState(false);
+  const finishPreparing = useCallback(() => setPrepared(true), []);
 
   useEffect(() => {
     let mounted = true;
@@ -59,15 +62,16 @@ export default function App() {
     <SafeAreaView style={ui.page}>
       <StatusBar style="dark" />
       {welcome === null ? <View style={styles.starting}><ActivityIndicator color={palette.green} accessibilityLabel="Loading Sakay Iloilo" /></View>
-        : welcome ? <Welcome onStart={start} /> : <SavedPinsProvider>
+        : welcome ? <Welcome onStart={start} /> : <SavedPinsProvider onLoaded={finishPreparing}>
+        {prepared ? <>
           <View style={styles.header}>
             <Image source={require("./assets/brand.jpg")} style={styles.brandIcon} accessibilityIgnoresInvertColors />
             <Text style={styles.brand} accessibilityRole="header">Sakay Iloilo</Text>
           </View>
           <View style={[ui.fill, tab !== "plan" && styles.hidden]} importantForAccessibility={tab === "plan" ? "auto" : "no-hide-descendants"}>
-            <Planner request={request} visible={tab === "plan"} />
+            <Planner request={request} visible={tab === "plan"} selection={selection} onSelectionChange={setSelection} />
           </View>
-          {tab === "map" && <MapExplorer />}
+          {tab === "map" && <MapExplorer selectedFrom={selection.from} selectedTo={selection.to} />}
           {tab === "routes" && <Directory onPlan={planRoute} />}
           {tab === "guide" && <Guide />}
           <View style={styles.tabBar} accessibilityRole="tablist">
@@ -80,6 +84,10 @@ export default function App() {
               </Pressable>;
             })}
           </View>
+        </> : <View style={styles.starting} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={palette.green} />
+          <Text style={ui.heading}>Getting your ride ready</Text>
+        </View>}
         </SavedPinsProvider>}
     </SafeAreaView>
   </SafeAreaProvider>;
@@ -88,7 +96,7 @@ export default function App() {
 const styles = StyleSheet.create({
   header: { alignItems: "center", flexDirection: "row", gap: 11, paddingHorizontal: 16, paddingVertical: 6, minHeight: 54 },
   brandIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: "#FFF" },
-  starting: { flex: 1, alignItems: "center", justifyContent: "center" },
+  starting: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10 },
   brand: { fontSize: 20, fontWeight: "900", letterSpacing: -0.5, color: palette.forest, flexShrink: 1 },
   hidden: { display: "none" },
   tabBar: { paddingHorizontal: 12, paddingTop: 7, paddingBottom: 5, minHeight: 63, flexDirection: "row", gap: 6, backgroundColor: palette.surface, borderTopWidth: 1, borderColor: palette.line },

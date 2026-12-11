@@ -24,7 +24,7 @@ export function useSavedPins() {
   return state;
 }
 
-export function SavedPinsProvider({ children }: { children: ReactNode }) {
+export function SavedPinsProvider({ children, onLoaded }: { children: ReactNode; onLoaded?: () => void }) {
   const [pins, setPins] = useState<UserMapPin[]>([]);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -52,10 +52,12 @@ export function SavedPinsProvider({ children }: { children: ReactNode }) {
         if (valid.length !== stored.length) setError("Some saved pins could not be loaded.");
       } catch {
         if (mounted) setError("Saved pins are unavailable. Reopen Sakay Iloilo to try again.");
+      } finally {
+        if (mounted) onLoaded?.();
       }
     })();
     return () => { mounted = false; };
-  }, []);
+  }, [onLoaded]);
 
   async function persist(next: UserMapPin[]) {
     if (!ready || writing.current) return false;

@@ -2,11 +2,11 @@ import { useMemo, useState } from "react";
 import { Modal, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { networkDrawing, routeLabel } from "./data/map-data";
-import { routes, type Route } from "./data/transit";
+import { routes, type Route, type Stop } from "./data/transit";
 import { RouteMap } from "./RouteMap";
 import { Action, Choice, ui } from "./ui";
 
-export function MapExplorer() {
+export function MapExplorer({ selectedFrom, selectedTo }: { selectedFrom: Stop | null; selectedTo: Stop | null }) {
   const [route, setRoute] = useState<Route | null>(routes[0]);
   const [direction, setDirection] = useState<number | null>(null);
   const [selecting, setSelecting] = useState(false);
@@ -31,7 +31,8 @@ export function MapExplorer() {
             selected={direction === index} onPress={() => setDirection(index)} />)}
         </View>}
       </View>
-      <RouteMap drawing={drawing} description={route && direction !== null ? route.trips[direction][0] : (route?.title ?? "All mapped routes")} />
+      <RouteMap drawing={drawing} description={route && direction !== null ? route.trips[direction][0] : (route?.title ?? "All mapped routes")}
+        selectedFrom={selectedFrom} selectedTo={selectedTo} />
     </ScrollView>
     {selecting && <Modal animationType="slide" onRequestClose={() => setSelecting(false)}>
       <SafeAreaView style={ui.page} accessibilityViewIsModal>

@@ -18,4 +18,11 @@ export const routePhotos: Partial<Record<string, ImageSourcePropType>> = {
   "/ILOILO/La_Paz_Market.jfif": require("../../assets/routes/la-paz-public-market.webp"),
   "/ILOILO/central philippines university.jpg": require("../../assets/routes/central-philippine-university.webp"),
   "/ILOILO/atria park.webp": require("../../assets/routes/atria-park-district.webp"),
+  "/ILOILO/Plaza_Libertad,_Iloilo.jfif": require("../../assets/routes/plaza-libertad.webp"),
+  "/ILOILO/UP Visayas.jfif": require("../../assets/routes/up-visayas-iloilo-city-campus.webp"),
+  "/ILOILO/Robinsons_Place_Iloilo,_Aug_2024.jpg": require("../../assets/routes/robinsons-place-iloilo.webp"),
+  "/ILOILO/ISAT.jpg": require("../../assets/routes/isat-u.webp"),
+  "/ILOILO/Robinsons_Place_Pavia,_Iloilo,_Aug_2024.jpg": require("../../assets/routes/robinsons-place-pavia.webp"),
+  "/ILOILO/mandurriao plaza.jfif": require("../../assets/routes/mandurriao-plaza.webp"),
+  "/ILOILO/Iloilo_Airport.jpg": require("../../assets/routes/iloilo-international-airport.webp"),
 };

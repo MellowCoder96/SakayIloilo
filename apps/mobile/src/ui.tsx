@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Linking, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { ArrowUpRight } from "lucide-react-native";
 
 export const palette = {
@@ -61,7 +61,15 @@ export function External({ label, url }: { label: string; url: string }) {
   </Pressable>;
 }
 
+export function PhotoFrame({ source, label }: { source: ImageSourcePropType; label: string }) {
+  return <View style={controls.photoFrame}>
+    <Image source={source} style={controls.photo} resizeMode="cover" accessibilityLabel={label} accessible />
+  </View>;
+}
+
 const controls = StyleSheet.create({
+  photoFrame: { alignSelf: "stretch", aspectRatio: 1.8, overflow: "hidden", borderRadius: 16, backgroundColor: palette.soft },
+  photo: { width: "100%", height: "100%" },
   action: { alignItems: "center", flexDirection: "row", justifyContent: "center", minHeight: 50, borderRadius: 15, backgroundColor: palette.accent, paddingHorizontal: 14, paddingVertical: 10, gap: 8 },
   secondary: { backgroundColor: palette.soft },
   actionText: { color: palette.forest, fontSize: 15, fontWeight: "800", flexShrink: 1 },

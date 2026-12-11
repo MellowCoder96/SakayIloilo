@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, AppState, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, AppState, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from "@maplibre/maplibre-react-native";
+import { MapPin } from "lucide-react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Polyline, Text as SvgText } from "react-native-svg";
 import type { FeatureCollection, LineString } from "geojson";
 import { basemapCamera, basemaps, basemapStyles, type Basemap } from "./data/basemaps";
-import { landmarkMap, stopPosition, type Drawing } from "./data/map-data";
+import { landmarkMap, stopPosition, type Drawing, type Position } from "./data/map-data";
+import { landmarkImages } from "./data/landmark-images";
 import { maxUserPins, userPinTypes } from "./data/map-pins";
-import { nameOf } from "./data/transit";
+import { routePhotos } from "./data/route-photos";
+import { nameOf, stops, type Stop } from "./data/transit";
 import { PinEditor, pinIcons, useSavedPins, type PinDraft } from "./SavedPins";
-import { Choice, External, palette, ui } from "./ui";
+import { Action, Choice, External, PhotoFrame, palette, ui } from "./ui";
 
 type RouteFeature = { color: string; dashed: boolean; animate: boolean };
 const directionLayout = { "line-join": "round" } as const;
+const landmarkStops = Object.keys(stops) as Stop[];
 
 function boundsOf(drawing: Drawing) {
   let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
@@ -67,7 +72,12 @@ function RouteOutline({ drawing }: { drawing: Drawing }) {
   </Svg>;
 }
 
-export function RouteMap({ drawing, description }: { drawing: Drawing; description: string }) {
+export function RouteMap({ drawing, description, selectedFrom, selectedTo }: {
+  drawing: Drawing;
+  description: string;
+  selectedFrom?: Stop | null;
+  selectedTo?: Stop | null;
+}) {
   const [basemap, setBasemap] = useState<Basemap>("osm-3d");
   const [playing, setPlaying] = useState(false);
   const [foreground, setForeground] = useState(AppState.currentState !== "background");
@@ -76,6 +86,7 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
   const [readyStyle, setReadyStyle] = useState<Basemap | null>(null);
   const [placing, setPlacing] = useState(false);
   const [draft, setDraft] = useState<PinDraft | null>(null);
+  const [landmark, setLandmark] = useState<Stop | null>(null);
   const { pins, ready: pinsReady, busy, error } = useSavedPins();
   const camera = useRef<CameraRef>(null);
 
@@ -111,6 +122,11 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
   const numbered = drawing.markers.filter((marker) => marker.number !== undefined);
   const canPlace = pinsReady && !busy && pins.length < maxUserPins && !outline && readyStyle === basemap;
 
+  function placePin([longitude, latitude]: Position) {
+    setDraft({ longitude, latitude });
+    setPlacing(false);
+  }
+
   return <View style={ui.card}>
     <Text accessibilityRole="header" style={ui.title}>Iloilo route map</Text>
     <Text style={ui.muted}>{description}</Text>
@@ -141,11 +157,7 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
         dragPan touchZoom doubleTapZoom touchRotate touchPitch={basemap === "osm-3d"}
         onDidFinishLoadingMap={() => setReadyStyle(basemap)}
         onDidFailLoadingMap={() => { setReadyStyle(null); setOutline(true); setPlacing(false); }}
-        onPress={placing ? ({ nativeEvent }) => {
-          const [longitude, latitude] = nativeEvent.lngLat;
-          setDraft({ longitude, latitude });
-          setPlacing(false);
-        } : undefined}>
+        onPress={placing ? ({ nativeEvent }) => placePin(nativeEvent.lngLat) : undefined}>
         <Camera ref={camera} maxZoom={17}
           initialViewState={{ center: [122.551, 10.714], zoom: 12.25, ...basemapCamera(basemap) }} />
         <GeoJSONSource id="sakay-routes" data={data}>
@@ -156,22 +168,42 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
             filter={["==", ["get", "dashed"], true]} paint={{ "line-color": ["get", "color"], "line-width": 4, "line-dasharray": [2, 2] }} />
           <Flow running={foreground && playing && animated} />
         </GeoJSONSource>
-        {drawing.markers.map(({ stop, title, number }) => <Marker key={stop} id={stop} lngLat={stopPosition(stop)}>
-          <View accessible accessibilityLabel={title ? `${number}. ${title} ${nameOf(stop)}` : nameOf(stop)}
-            style={number ? styles.pin : styles.dot}>
-            {number ? <Text style={styles.pinText}>{number}</Text> : null}
-          </View>
-        </Marker>)}
+        {landmarkStops.map((stop) => {
+          const milestone = numbered.find((marker) => marker.stop === stop);
+          const from = stop === selectedFrom;
+          const to = stop === selectedTo;
+          const position = stopPosition(stop);
+          return <Marker key={stop} id={stop} lngLat={position} anchor={milestone ? "center" : "bottom"}
+            onPress={({ nativeEvent }) => placing ? placePin(nativeEvent.lngLat) : setLandmark(stop)}>
+            <View accessible={!placing} accessibilityRole="button"
+              accessibilityLabel={`View ${nameOf(stop)} landmark details`}
+              accessibilityState={{ selected: from || to }}
+              accessibilityActions={placing ? undefined : [{ name: "activate" }]}
+              onAccessibilityAction={({ nativeEvent }) => {
+                if (!placing && nativeEvent.actionName === "activate") setLandmark(stop);
+              }}
+              style={[styles.pin, !milestone && !from && !to && styles.landmarkPin, from && styles.fromPin, to && styles.toPin]}>
+              {milestone ? <Text style={[styles.pinText, to && styles.toPinText]}>{milestone.number}</Text>
+                : <MapPin size={15} color={to ? palette.forest : "#FFF"} />}
+            </View>
+          </Marker>;
+        })}
         {pins.map((pin) => {
           const Icon = pinIcons[pin.type];
           return <Marker key={pin.id} id={pin.id} lngLat={[pin.longitude, pin.latitude]} anchor="bottom"
-            onPress={placing ? undefined : () => setDraft(pin)}>
+            onPress={({ nativeEvent }) => placing ? placePin(nativeEvent.lngLat) : setDraft(pin)}>
             <View accessibilityLabel={`Saved place: ${pin.text}`} style={styles.savedMarker}>
               <Icon size={19} color={palette.forest} fill={palette.accent} />
             </View>
           </Marker>;
         })}
       </Map>}
+      {!outline && readyStyle !== basemap && (
+        <View pointerEvents="none" accessibilityLiveRegion="polite" style={styles.mapLoading}>
+          <ActivityIndicator size="small" color={palette.green} />
+          <Text style={ui.muted}>Loading street map…</Text>
+        </View>
+      )}
     </View>
     <View style={ui.wrap}>
       {!outline && <Choice label="Fit route" onPress={() => setFitRequest((count) => count + 1)} />}
@@ -183,6 +215,14 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
       }} />
     </View>
     {numbered.map(({ stop, title, number }) => <External key={stop} label={`${number}. ${title} ${nameOf(stop)}`} url={landmarkMap(stop)} />)}
+    {!outline && <View style={styles.landmarkGuide} accessibilityLabel="Landmark pin guide">
+      <View style={ui.wrap}>
+        <View style={ui.row}><MapPin size={15} color={palette.muted} /><Text style={ui.muted}>Landmarks</Text></View>
+        <View style={ui.row}><MapPin size={15} color={palette.forest} fill={palette.forest} /><Text style={ui.muted}>From</Text></View>
+        <View style={ui.row}><MapPin size={15} color={palette.forest} fill={palette.accent} /><Text style={ui.muted}>To</Text></View>
+      </View>
+      <Text style={ui.muted}>Tap a landmark pin to see its name, area, and photo.</Text>
+    </View>}
     <Text style={ui.muted}>{outline ? "Showing the route outline. Street tiles require an internet connection." : "Paths are approximate. Confirm the signboard and loading area before boarding."}</Text>
     {!outline && basemap === "carto" && <Text style={ui.muted}>CARTO Positron design, adapted by OpenMapTiles</Text>}
     {!outline && basemap === "osm-3d" && <Text style={ui.muted}>Zoom in to see 3D buildings where mapped.</Text>}
@@ -195,14 +235,38 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
         onPress={() => { setPlacing(false); setDraft(pin); }} />)}
     </View>}
     {draft && <PinEditor key={draft.id ?? "new"} draft={draft} onClose={() => setDraft(null)} />}
+    {landmark && <LandmarkDetails stop={landmark} onClose={() => setLandmark(null)} />}
   </View>;
+}
+
+function LandmarkDetails({ stop, onClose }: { stop: Stop; onClose: () => void }) {
+  const image = landmarkImages[stop];
+  const source = routePhotos[image.src];
+  return <Modal animationType="slide" onRequestClose={onClose}>
+    <SafeAreaView style={ui.page} accessibilityViewIsModal>
+      <ScrollView contentContainerStyle={ui.stack}>
+        <View style={ui.card}>
+          <Text accessibilityRole="header" style={ui.title}>{nameOf(stop)}</Text>
+          <Text style={ui.muted}>{stops[stop][1]}</Text>
+          {source && <PhotoFrame source={source} label={image.alt} />}
+          <External label="Open landmark in Maps" url={landmarkMap(stop)} />
+        </View>
+        <Action secondary label="Close landmark details" onPress={onClose} />
+      </ScrollView>
+    </SafeAreaView>
+  </Modal>;
 }
 
 const styles = StyleSheet.create({
   frame: { height: 322, borderColor: palette.line, borderWidth: 1, borderRadius: 15, backgroundColor: "#E8EEDF", overflow: "hidden" },
   pin: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: "#FFF", backgroundColor: palette.forest, alignItems: "center", justifyContent: "center" },
   pinText: { color: "#FFF", fontSize: 13, fontWeight: "900", includeFontPadding: false },
-  dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: palette.green, backgroundColor: "#FFF" },
+  landmarkPin: { width: 25, height: 25, backgroundColor: palette.muted },
+  fromPin: { backgroundColor: palette.forest },
+  toPin: { backgroundColor: palette.accent },
+  toPinText: { color: palette.forest },
+  landmarkGuide: { gap: 5 },
+  mapLoading: { position: "absolute", alignSelf: "center", top: 12, flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, backgroundColor: palette.surface },
   savedMarker: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: palette.forest, backgroundColor: palette.accent, alignItems: "center", justifyContent: "center" },
   pinError: { color: palette.danger, fontSize: 14 },
 });
