@@ -31,22 +31,23 @@ export const ui = StyleSheet.create({
   separator: { height: 1, backgroundColor: palette.line },
 });
 
-export function Action({ label, icon, onPress, secondary = false }: {
-  label: string; icon?: ReactNode; onPress: () => void; secondary?: boolean;
+export function Action({ label, icon, onPress, secondary = false, disabled = false }: {
+  label: string; icon?: ReactNode; onPress: () => void; secondary?: boolean; disabled?: boolean;
 }) {
   return <Pressable
     accessibilityRole="button"
+    disabled={disabled}
     onPress={onPress}
-    style={({ pressed }) => [controls.action, secondary && controls.secondary, pressed && ui.pressed]}>
+    style={({ pressed }) => [controls.action, secondary && controls.secondary, (pressed || disabled) && ui.pressed]}>
     {icon}
     <Text style={controls.actionText}>{label}</Text>
   </Pressable>;
 }
 
-export function Choice({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityState={selected === undefined ? undefined : { selected }}
-    onPress={onPress}
-    style={({ pressed }) => [controls.choice, selected && controls.choiceSelected, pressed && ui.pressed]}>
+export function Choice({ label, selected, onPress, disabled = false }: { label: string; selected?: boolean; onPress: () => void; disabled?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled }}
+    onPress={onPress} disabled={disabled}
+    style={({ pressed }) => [controls.choice, selected && controls.choiceSelected, (pressed || disabled) && ui.pressed]}>
     <Text style={controls.choiceText}>{label}</Text>
   </Pressable>;
 }

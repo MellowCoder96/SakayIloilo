@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { ArrowRight, BookOpen, BusFront, ChevronRight, MapPin, MessageCircle, Search, X } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { findJeepneys, iloiloRouteGuide, iloiloRoutePlan, jeepneyNumber, jeepneySource, type JeepneyEntry } from "./data/jeepney-directory";
+import { findJeepneys, iloiloRouteGuide, iloiloRoutePlan, jeepneyDirectory, jeepneyNumber, jeepneySource, type JeepneyEntry } from "./data/jeepney-directory";
 import { networkDrawing, routeLabel, routeSource } from "./data/map-data";
+import { routePhotos } from "./data/route-photos";
 import { nameOf, routes, stopsIn, type Route, type Stop } from "./data/transit";
 import { RouteMap } from "./RouteMap";
 import { Action, Choice, External, palette, ui } from "./ui";
@@ -36,18 +37,23 @@ export function Directory({ onPlan }: { onPlan: PlanRoute }) {
         {entries.map((entry) => {
           const mapped = routes.find((route) => route.id === entry.number);
           return <RouteRow key={entry.number} label={"Route " + jeepneyNumber(entry.number)}
-            title={entry.name} via={entry.landmarks.slice(0, 3).join(" · ")} onOpen={() => setDetail({ entry, mapped })} />;
+            title={entry.name} via={entry.landmarks.slice(0, 3).join(" · ")} entry={entry} onOpen={() => setDetail({ entry, mapped })} />;
         })}
-      </> : routes.map((mapped) => <RouteRow key={mapped.id} label={routeLabel(mapped)}
-        title={mapped.title} via={mapped.via} onOpen={() => setDetail({ mapped })} />)}
+      </> : routes.map((mapped) => {
+        const entry = jeepneyDirectory.find(({ number }) => number === mapped.id);
+        return <RouteRow key={mapped.id} label={routeLabel(mapped)}
+          title={mapped.title} via={mapped.via} entry={entry} onOpen={() => setDetail({ entry, mapped })} />;
+      })}
     </ScrollView>
     {detail && <RouteDetail selection={detail} onClose={() => setDetail(null)}
       onPlan={(from, to, route) => { setDetail(null); onPlan(from, to, route); }} />}
   </>;
 }
 
-function RouteRow({ label, title, via, onOpen }: { label: string; title: string; via: string; onOpen: () => void }) {
+function RouteRow({ label, title, via, entry, onOpen }: { label: string; title: string; via: string; entry?: JeepneyEntry; onOpen: () => void }) {
+  const photo = entry && routePhotos[entry.image];
   return <Pressable accessibilityRole="button" style={({ pressed }) => [styles.cardRow, pressed && ui.pressed]} onPress={onOpen}>
+    {photo && <Image source={photo} style={styles.thumbnail} resizeMode="cover" />}
     <View style={[ui.fill, styles.routeCopy]}>
       <Text style={styles.routeNumber}>{label}</Text>
       <Text style={ui.heading}>{title}</Text>
@@ -64,6 +70,7 @@ function RouteDetail({ selection, onClose, onPlan }: { selection: Selection; onC
   const drawing = useMemo(() => mapped ? networkDrawing(mapped, direction) : null, [mapped, direction]);
   const label = entry ? "Route " + jeepneyNumber(entry.number) : mapped ? routeLabel(mapped) : "";
   const title = entry?.name ?? mapped?.title ?? label;
+  const photo = entry && routePhotos[entry.image];
   return <Modal animationType="slide" onRequestClose={onClose}>
     <SafeAreaView style={ui.page} accessibilityViewIsModal>
       <View style={styles.detailHeader}>
@@ -74,6 +81,7 @@ function RouteDetail({ selection, onClose, onPlan }: { selection: Selection; onC
       </View>
       <ScrollView contentContainerStyle={ui.stack}>
         <Text accessibilityRole="header" style={ui.title}>{title}</Text>
+        {photo && <Image source={photo} style={styles.landmarkPhoto} resizeMode="cover" accessibilityLabel={entry?.imageAlt} accessible />}
         {entry && <View style={ui.card}>
           <Text accessibilityRole="header" style={ui.heading}>Key landmarks</Text>
           {entry.landmarks.map((landmark) => <View key={landmark} style={ui.row}>
@@ -143,6 +151,8 @@ const styles = StyleSheet.create({
   cardRow: { flexDirection: "row", alignItems: "center", gap: 8, padding: 14, borderRadius: 17, backgroundColor: palette.surface,
     borderColor: palette.line, borderWidth: 1 },
   routeCopy: { gap: 5 },
+  thumbnail: { width: 62, height: 68, borderRadius: 10, backgroundColor: palette.soft },
+  landmarkPhoto: { width: "100%", aspectRatio: 1.8, borderRadius: 16, backgroundColor: palette.soft },
   routeNumber: { color: palette.green, fontSize: 13, fontWeight: "800" },
   detailHeader: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 6 },
   close: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: palette.soft },

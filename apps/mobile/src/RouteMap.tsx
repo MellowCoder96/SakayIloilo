@@ -5,7 +5,9 @@ import Svg, { Circle, Polyline, Text as SvgText } from "react-native-svg";
 import type { FeatureCollection, LineString } from "geojson";
 import { basemapCamera, basemaps, basemapStyles, type Basemap } from "./data/basemaps";
 import { landmarkMap, stopPosition, type Drawing } from "./data/map-data";
+import { maxUserPins, userPinTypes } from "./data/map-pins";
 import { nameOf } from "./data/transit";
+import { PinEditor, pinIcons, useSavedPins, type PinDraft } from "./SavedPins";
 import { Choice, External, palette, ui } from "./ui";
 
 type RouteFeature = { color: string; dashed: boolean; animate: boolean };
@@ -66,12 +68,15 @@ function RouteOutline({ drawing }: { drawing: Drawing }) {
 }
 
 export function RouteMap({ drawing, description }: { drawing: Drawing; description: string }) {
-  const [basemap, setBasemap] = useState<Basemap>("osm");
+  const [basemap, setBasemap] = useState<Basemap>("osm-3d");
   const [playing, setPlaying] = useState(false);
   const [foreground, setForeground] = useState(AppState.currentState !== "background");
   const [outline, setOutline] = useState(false);
   const [fitRequest, setFitRequest] = useState(0);
   const [readyStyle, setReadyStyle] = useState<Basemap | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [draft, setDraft] = useState<PinDraft | null>(null);
+  const { pins, ready: pinsReady, busy, error } = useSavedPins();
   const camera = useRef<CameraRef>(null);
 
   useEffect(() => {
@@ -104,10 +109,12 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
 
   const animated = data.features.some((line) => line.properties.animate);
   const numbered = drawing.markers.filter((marker) => marker.number !== undefined);
+  const canPlace = pinsReady && !busy && pins.length < maxUserPins && !outline && readyStyle === basemap;
 
   return <View style={ui.card}>
     <Text accessibilityRole="header" style={ui.title}>Iloilo route map</Text>
     <Text style={ui.muted}>{description}</Text>
+    <Text style={ui.label}>MAP STYLE</Text>
     <View style={ui.wrap}>
       {basemaps.map(({ id, label }) => <Choice key={id} label={label} selected={!outline && basemap === id}
         onPress={() => {
@@ -115,14 +122,25 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
           setReadyStyle(null);
           setBasemap(id);
           setOutline(false);
+          setPlacing(false);
         }} />)}
     </View>
+    <View style={ui.wrap}>
+      <Choice label={placing ? "Cancel placement" : "Add a pin"} disabled={!placing && !canPlace}
+        onPress={() => setPlacing((value) => !value)} />
+    </View>
+    {placing && <Text accessibilityLiveRegion="polite" style={ui.muted}>Tap a location on the map to place your pin.</Text>}
     <View style={styles.frame}>
       {outline ? <RouteOutline drawing={drawing} /> : <Map key={basemap} mapStyle={basemapStyles[basemap]}
         style={ui.fill} androidView="texture" logo={false} compass={basemap === "osm-3d"}
         touchRotate={basemap === "osm-3d"} touchPitch={basemap === "osm-3d"}
         onDidFinishLoadingMap={() => setReadyStyle(basemap)}
-        onDidFailLoadingMap={() => { setReadyStyle(null); setOutline(true); }}>
+        onDidFailLoadingMap={() => { setReadyStyle(null); setOutline(true); setPlacing(false); }}
+        onPress={placing ? ({ nativeEvent }) => {
+          const [longitude, latitude] = nativeEvent.lngLat;
+          setDraft({ longitude, latitude });
+          setPlacing(false);
+        } : undefined}>
         <Camera ref={camera} maxZoom={17}
           initialViewState={{ center: [122.551, 10.714], zoom: 12.25, ...basemapCamera(basemap) }} />
         <GeoJSONSource id="sakay-routes" data={data}>
@@ -139,6 +157,15 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
             {number ? <Text style={styles.pinText}>{number}</Text> : null}
           </View>
         </Marker>)}
+        {pins.map((pin) => {
+          const Icon = pinIcons[pin.type];
+          return <Marker key={pin.id} id={pin.id} lngLat={[pin.longitude, pin.latitude]} anchor="bottom"
+            onPress={placing ? undefined : () => setDraft(pin)}>
+            <View accessibilityLabel={`Saved place: ${pin.text}`} style={styles.savedMarker}>
+              <Icon size={19} color={palette.forest} fill={palette.accent} />
+            </View>
+          </Marker>;
+        })}
       </Map>}
     </View>
     <View style={ui.wrap}>
@@ -147,11 +174,22 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
       <Choice label={outline ? "Show street map" : "Use route outline"} onPress={() => {
         setReadyStyle(null);
         setOutline((value) => !value);
+        setPlacing(false);
       }} />
     </View>
     {numbered.map(({ stop, title, number }) => <External key={stop} label={`${number}. ${title} ${nameOf(stop)}`} url={landmarkMap(stop)} />)}
     <Text style={ui.muted}>{outline ? "Showing the route outline. Street tiles require an internet connection." : "Paths are approximate. Confirm the signboard and loading area before boarding."}</Text>
     {!outline && basemap === "carto" && <Text style={ui.muted}>CARTO Positron design, adapted by OpenMapTiles</Text>}
+    {!outline && basemap === "osm-3d" && <Text style={ui.muted}>Zoom in to see 3D buildings where mapped.</Text>}
+    <Text accessibilityRole="header" style={ui.heading}>My map pins</Text>
+    {error ? <Text accessibilityRole="alert" style={styles.pinError}>{error}</Text> : null}
+    {pinsReady && <Text style={ui.muted}>{pins.length} / {maxUserPins} saved on this device</Text>}
+    {!!pins.length && <View style={ui.wrap}>
+      {pins.map((pin) => <Choice key={pin.id}
+        label={`${userPinTypes.find((type) => type.id === pin.type)?.label} · ${pin.text}`}
+        onPress={() => { setPlacing(false); setDraft(pin); }} />)}
+    </View>}
+    {draft && <PinEditor key={draft.id ?? "new"} draft={draft} onClose={() => setDraft(null)} />}
   </View>;
 }
 
@@ -160,4 +198,6 @@ const styles = StyleSheet.create({
   pin: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: "#FFF", backgroundColor: palette.forest, alignItems: "center", justifyContent: "center" },
   pinText: { color: "#FFF", fontSize: 13, fontWeight: "900", includeFontPadding: false },
   dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: palette.green, backgroundColor: "#FFF" },
+  savedMarker: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: palette.forest, backgroundColor: palette.accent, alignItems: "center", justifyContent: "center" },
+  pinError: { color: palette.danger, fontSize: 14 },
 });

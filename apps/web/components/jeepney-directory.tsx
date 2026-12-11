@@ -2,6 +2,7 @@
 
 import { ArrowRight, BusFront, ExternalLink, MapPin, Navigation, Search } from "lucide-react";
 import { useState } from "react";
+import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -64,7 +65,17 @@ export function JeepneyDirectory({ onMapRoute, onPlan }: DirectoryProps) {
                 <ArrowRight aria-hidden="true" />
               </span>
               <strong>{entry.name}</strong>
-              <span className="route-card-bottom">{entry.landmarks.slice(0, 3).join(" · ")}</span>
+              <span className="route-image">
+                <Image
+                  src={entry.image}
+                  alt={entry.imageAlt}
+                  fill
+                  sizes="(max-width: 670px) 100vw, (max-width: 850px) 50vw, 33vw"
+                  unoptimized
+                />
+              </span>
+              <span className="route-landmark-label">Key landmarks</span>
+              <span className="route-card-bottom">{entry.landmarks.join(" · ")}</span>
             </button>
           </Card>
         ))}

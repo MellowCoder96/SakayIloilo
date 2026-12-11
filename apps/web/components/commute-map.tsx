@@ -1,9 +1,8 @@
-"use client";
-
 import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
 import gsap from "gsap";
 import type { FeatureCollection, LineString } from "geojson";
-import type { Map as MapLibreMap } from "maplibre-gl";
+import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
+import { Bookmark, MapPin, Star } from "lucide-react";
 import {
   Map,
   MapControls,
@@ -12,15 +11,22 @@ import {
   MarkerPopup,
   useMap,
 } from "@/components/ui/map";
+import { Button } from "@/components/ui/button";
 import { nameOf, routes, type Route } from "@/lib/transit";
 import { stopPosition, type Drawing, type Position } from "@/lib/map-data";
 import { basemapCamera, basemapStyles, type Basemap } from "@/lib/basemaps";
+import type { PinCoordinates, UserMapPin } from "@/lib/map-pins";
 
 type MapPanelProps = {
   basemap: Basemap;
   drawing: Drawing;
   playing: boolean;
   fitRequest: number;
+  userPins: UserMapPin[];
+  placingPin: boolean;
+  onPlacePin: (coordinates: PinCoordinates) => void;
+  onEditPin: (pin: UserMapPin) => void;
+  onRemovePin: (id: string) => void;
   onRoutePick?: (route: Route) => void;
   onUnavailable: () => void;
 };
@@ -38,6 +44,8 @@ const lineIds = [
   "sakay-return",
   "sakay-flow",
 ] as const;
+const userPinIcons = { place: MapPin, favorite: Star, bookmark: Bookmark };
+
 function RouteLayers({
   data,
   playing,
@@ -163,6 +171,90 @@ function RouteLayers({
   }, [map, isLoaded, playing]);
 
   return null;
+}
+
+function UserPinLayer({
+  pins,
+  placingPin,
+  onPlacePin,
+  onEditPin,
+  onRemovePin,
+}: {
+  pins: UserMapPin[];
+  placingPin: boolean;
+  onPlacePin: (coordinates: PinCoordinates) => void;
+  onEditPin: (pin: UserMapPin) => void;
+  onRemovePin: (id: string) => void;
+}) {
+  const { map, isLoaded } = useMap();
+
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    const canvas = map.getCanvas();
+    if (!placingPin) {
+      canvas.style.cursor = "";
+      return;
+    }
+
+    const handleClick = (event: MapMouseEvent) => {
+      onPlacePin({
+        longitude: event.lngLat.lng,
+        latitude: event.lngLat.lat,
+      });
+    };
+    canvas.style.cursor = "crosshair";
+    map.on("click", handleClick);
+    return () => {
+      map.off("click", handleClick);
+      canvas.style.cursor = "";
+    };
+  }, [map, isLoaded, placingPin, onPlacePin]);
+
+  return pins.map((pin) => {
+    const Icon = userPinIcons[pin.type];
+    return (
+      <MapMarker
+        key={pin.id}
+        longitude={pin.longitude}
+        latitude={pin.latitude}
+        anchor="bottom"
+      >
+        <MarkerContent>
+          <button
+            type="button"
+            className={`personal-map-pin ${pin.type}`}
+            aria-label={`Saved place: ${pin.text}`}
+            title={pin.text}
+          >
+            <Icon aria-hidden="true" />
+          </button>
+        </MarkerContent>
+        <MarkerPopup closeButton maxWidth="240px">
+          <div className="personal-pin-popup">
+            <strong>{pin.text}</strong>
+            <div className="personal-pin-popup-actions">
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => onEditPin(pin)}
+              >
+                Edit
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant="destructive"
+                onClick={() => onRemovePin(pin.id)}
+              >
+                Remove
+              </Button>
+            </div>
+          </div>
+        </MarkerPopup>
+      </MapMarker>
+    );
+  });
 }
 
 function MapCamera({
@@ -347,6 +439,11 @@ export default function CommuteMap({
   drawing,
   playing,
   fitRequest,
+  userPins,
+  placingPin,
+  onPlacePin,
+  onEditPin,
+  onRemovePin,
   onRoutePick,
   onUnavailable,
 }: MapPanelProps) {
@@ -395,7 +492,7 @@ export default function CommuteMap({
           <RouteLayers
             data={data}
             playing={playing}
-            onRoutePick={onRoutePick}
+            onRoutePick={placingPin ? undefined : onRoutePick}
           />
           <MapCamera drawing={drawing} request={fitRequest} basemap={basemap} />
           {drawing.markers.map(({ stop, title, number }) => {
@@ -418,6 +515,13 @@ export default function CommuteMap({
               </MapMarker>
             );
           })}
+          <UserPinLayer
+            pins={userPins}
+            placingPin={placingPin}
+            onPlacePin={onPlacePin}
+            onEditPin={onEditPin}
+            onRemovePin={onRemovePin}
+          />
         </Map>
       </div>
     </MapBoundary>

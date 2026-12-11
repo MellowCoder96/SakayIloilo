@@ -6,6 +6,7 @@ import { jeepneyDirectory, jeepneyNumber, jeepneySource } from "./data/jeepney-d
 import { landmarkMap, routeLabel, routeSource, tripDrawing } from "./data/map-data";
 import { findRides, landmarks, nameOf, stops, type Ride, type Route, type Stop } from "./data/transit";
 import { RouteMap } from "./RouteMap";
+import { TripEstimates } from "./TripEstimates";
 import { Action, Choice, External, palette, ui } from "./ui";
 
 export type TripRequest = { from: Stop; to: Stop; route: Route["id"] };
@@ -159,6 +160,7 @@ export function Planner({ request, visible }: { request: TripRequest | null; vis
           <Text style={styles.tripType}>{options.length === 1 ? "Direct ride" : "Transfer near " + nameOf(options[0].to)}</Text>
           <Action secondary label="View route map" icon={<MapPin size={18} color={palette.forest} />}
             onPress={() => scroll.current?.scrollTo({ y: Math.max(0, mapY.current - 10), animated: false })} />
+          <TripEstimates rides={options} />
           {options.map((ride, index) => <RideStep key={ride.route.id} ride={ride} index={index} transfer={index < options.length - 1} />)}
         </> : <>
           <Text style={ui.text}>No match among the mapped routes. Try a nearby landmark or ask at a local terminal.</Text>

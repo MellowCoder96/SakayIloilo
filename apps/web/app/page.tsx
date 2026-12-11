@@ -1,5 +1,5 @@
-import { CommutePlanner } from "@/components/commute-planner";
+import { FirstTimeWelcome } from "@/components/first-time-welcome";
 
 export default function Page() {
-  return <CommutePlanner />;
+  return <FirstTimeWelcome />;
 }

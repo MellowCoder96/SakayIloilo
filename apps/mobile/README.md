@@ -5,9 +5,11 @@ Sakay Iloilo is a landmark-based commute planner for Iloilo City. This standalon
 ## What the app does
 
 - **Plan a trip.** Choose from 25 landmarks. The planner checks 9 jeepney routes and the airport shuttle. It prefers direct rides and looks for one-transfer options when a direct ride is unavailable.
+- **Estimate fares and travel time.** Review the road distance, time range, and separate traditional and modernized jeepney fares. Apply a 20% discount where eligible. Ask the dispatcher for shuttle fares.
 - **Know what to ride.** Each ride shows the route number, direction to look for on the signboard, and where to board, transfer, or get off.
 - **Follow the route on a map.** See numbered pins and animated direction dashes. Switch between OpenStreetMap, CARTO, and OpenStreetMap 3D, fit the route, or pause the animation. The bundled route outline works without street tiles.
-- **Explore jeepneys.** Search the 25-route directory by number, landmark, or older route name. The Mapped routes tab shows directions and landmark stops for all 10 routes supported by the planner.
+- **Save map pins.** Open the Map tab, choose **Add a pin**, and tap a location. Each note is stored on the device and can be edited from My map pins.
+- **Explore jeepneys.** Search the 25-route directory by number, landmark, or older route name. Browse landmark photos and directions for the mapped routes.
 - **Learn local riding basics.** The Ride guide explains loading areas, signboards, and phrases such as “Lugar lang.”
 
 Route paths are approximate. Confirm the signboard and loading area with the driver. Planning and directory lookup use bundled data. The street map and source links use the internet.
@@ -38,7 +40,7 @@ bun run check
 bun run export:android
 ```
 
-On Android, try **Mohon Terminal → Plaza Libertad** for a direct Route 09 ride and **Iloilo International Airport → Plaza Libertad** for a trip involving a transfer. Open the map, change all three styles, and check that the selected route and numbered pins stay visible. In Routes, search for `R09` and open its directions.
+On Android, try **Mohon Terminal → Plaza Libertad** for a direct Route 09 ride and **Iloilo International Airport → Plaza Libertad** for a trip involving a transfer. Check that toggling the discount changes the jeepney fare and that the shuttle fare stays separate. On the Map tab, change styles, save a pin, and reopen the app to check that it persists. In Routes, search for `R09` and open the landmark photo and directions.
 
 ## Route data
 
