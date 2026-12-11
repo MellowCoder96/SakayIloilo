@@ -130,10 +130,15 @@ export function RouteMap({ drawing, description }: { drawing: Drawing; descripti
         onPress={() => setPlacing((value) => !value)} />
     </View>
     {placing && <Text accessibilityLiveRegion="polite" style={ui.muted}>Tap a location on the map to place your pin.</Text>}
+    {!outline && !placing && <Text style={ui.muted}>
+      Drag to move the map. Pinch to zoom or twist with two fingers to rotate.
+      {basemap === "osm-3d" ? " Slide two fingers up or down to tilt." : ""}
+    </Text>}
     <View style={styles.frame}>
+      {/* Explicit dragPan also lets MapLibre keep map touches from the enclosing Android ScrollView. */}
       {outline ? <RouteOutline drawing={drawing} /> : <Map key={basemap} mapStyle={basemapStyles[basemap]}
-        style={ui.fill} androidView="texture" logo={false} compass={basemap === "osm-3d"}
-        touchRotate={basemap === "osm-3d"} touchPitch={basemap === "osm-3d"}
+        style={ui.fill} androidView="texture" logo={false} compass
+        dragPan touchZoom doubleTapZoom touchRotate touchPitch={basemap === "osm-3d"}
         onDidFinishLoadingMap={() => setReadyStyle(basemap)}
         onDidFailLoadingMap={() => { setReadyStyle(null); setOutline(true); setPlacing(false); }}
         onPress={placing ? ({ nativeEvent }) => {
