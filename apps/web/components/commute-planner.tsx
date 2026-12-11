@@ -1,5 +1,3 @@
-"use client";
-
 import dynamic from "next/dynamic";
 import {
   ArrowDownUp,
@@ -371,7 +369,7 @@ const guide = [
   ],
 ];
 
-export function CommutePlanner() {
+export function CommutePlanner({ onReady }: { onReady: () => void }) {
   const [from, setFrom] = useState<Stop | null>(null);
   const [to, setTo] = useState<Stop | null>(null);
   const [error, setError] = useState("");
@@ -383,6 +381,8 @@ export function CommutePlanner() {
   const [playing, setPlaying] = useState(false);
   const [fitRequest, setFitRequest] = useState(0);
   const [mapAvailable, setMapAvailable] = useState(true);
+  const [mapReady, setMapReady] = useState(false);
+  const markMapReady = useCallback(() => setMapReady(true), []);
   const [basemap, setBasemap] = useState<Basemap>("osm-3d");
   const [userPins, setUserPins] = useState<UserMapPin[]>([]);
   const [pinsReady, setPinsReady] = useState(false);
@@ -418,6 +418,10 @@ export function CommutePlanner() {
       setPinsReady(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (pinsReady && (mapReady || !mapAvailable)) onReady();
+  }, [pinsReady, mapReady, mapAvailable, onReady]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -1036,6 +1040,8 @@ export function CommutePlanner() {
               drawing={drawing}
               playing={playing && showMotion}
               fitRequest={fitRequest}
+              selectedFrom={from}
+              selectedTo={to}
               userPins={userPins}
               placingPin={placingPin}
               onPlacePin={openNewPin}
@@ -1044,6 +1050,7 @@ export function CommutePlanner() {
               onRoutePick={
                 mode === "explore" && !selectedRoute ? pickRoute : undefined
               }
+              onReady={markMapReady}
               onUnavailable={() => setMapAvailable(false)}
             />
             <div className="map-footer">
@@ -1089,6 +1096,25 @@ export function CommutePlanner() {
                     ))}
                 </ol>
               )}
+              <div
+                className="landmark-pin-guide"
+                role="group"
+                aria-label="Landmark pin guide"
+              >
+                <span className="landmark-pin-guide-item">
+                  <MapPin aria-hidden="true" /> Landmarks
+                </span>
+                <span className="landmark-pin-guide-item from">
+                  <MapPin aria-hidden="true" /> From
+                </span>
+                <span className="landmark-pin-guide-item to">
+                  <MapPin aria-hidden="true" /> To
+                </span>
+                <p>
+                  Click a landmark pin to view its name, area, and photo. Use
+                  the selectors above to plan a ride.
+                </p>
+              </div>
               <p>
                 Paths are approximate. Confirm the signboard and loading area
                 with the driver.

@@ -12,22 +12,27 @@ import {
   useMap,
 } from "@/components/ui/map";
 import { Button } from "@/components/ui/button";
-import { nameOf, routes, type Route } from "@/lib/transit";
+import { nameOf, routes, stops, type Route, type Stop } from "@/lib/transit";
 import { stopPosition, type Drawing, type Position } from "@/lib/map-data";
 import { basemapCamera, basemapStyles, type Basemap } from "@/lib/basemaps";
 import type { PinCoordinates, UserMapPin } from "@/lib/map-pins";
+import { landmarkImages } from "@/lib/landmark-images";
+import Image from "next/image";
 
 type MapPanelProps = {
   basemap: Basemap;
   drawing: Drawing;
   playing: boolean;
   fitRequest: number;
+  selectedFrom: Stop | null;
+  selectedTo: Stop | null;
   userPins: UserMapPin[];
   placingPin: boolean;
   onPlacePin: (coordinates: PinCoordinates) => void;
   onEditPin: (pin: UserMapPin) => void;
   onRemovePin: (id: string) => void;
   onRoutePick?: (route: Route) => void;
+  onReady: () => void;
   onUnavailable: () => void;
 };
 type LineProperties = {
@@ -45,6 +50,7 @@ const lineIds = [
   "sakay-flow",
 ] as const;
 const userPinIcons = { place: MapPin, favorite: Star, bookmark: Bookmark };
+const landmarkStops = Object.keys(stops) as Stop[];
 
 function RouteLayers({
   data,
@@ -257,6 +263,88 @@ function UserPinLayer({
   });
 }
 
+function LandmarkPins({
+  from,
+  to,
+  placingPin,
+}: {
+  from: Stop | null;
+  to: Stop | null;
+  placingPin: boolean;
+}) {
+  return landmarkStops.map((stop) => {
+    const isFrom = stop === from;
+    const isTo = stop === to;
+    const [longitude, latitude] = stopPosition(stop);
+    const label = nameOf(stop);
+
+    return (
+      <MapMarker
+        key={stop}
+        longitude={longitude}
+        latitude={latitude}
+        anchor="bottom"
+      >
+        <MarkerContent
+          className={`landmark-marker-content${placingPin ? " placing-pin" : ""}`}
+        >
+          <div className="landmark-marker">
+            <button
+              type="button"
+              className={`landmark-map-pin${isFrom ? " from" : ""}${
+                isTo ? " to" : ""
+              }`}
+              aria-label={`View ${label} landmark details`}
+              aria-pressed={isFrom || isTo}
+              title={label}
+              tabIndex={placingPin ? -1 : undefined}
+            >
+              <MapPin aria-hidden="true" />
+            </button>
+          </div>
+        </MarkerContent>
+        <MarkerPopup closeButton maxWidth="260px">
+          <LandmarkPopup stop={stop} />
+        </MarkerPopup>
+      </MapMarker>
+    );
+  });
+}
+
+function LandmarkPopup({ stop }: { stop: Stop }) {
+  const image = landmarkImages[stop];
+
+  return (
+    <div className="landmark-popup">
+      <Image
+        className="landmark-popup-image"
+        src={image.src}
+        alt={image.alt}
+        width={520}
+        height={300}
+        unoptimized
+      />
+      <div className="landmark-popup-details">
+        <strong>{nameOf(stop)}</strong>
+        <span>
+          <MapPin aria-hidden="true" />
+          {stops[stop][1]}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function MapReadySignal({ onReady }: { onReady: () => void }) {
+  const { isLoaded } = useMap();
+
+  useEffect(() => {
+    if (isLoaded) onReady();
+  }, [isLoaded, onReady]);
+
+  return null;
+}
+
 function MapCamera({
   drawing,
   request,
@@ -439,12 +527,15 @@ export default function CommuteMap({
   drawing,
   playing,
   fitRequest,
+  selectedFrom,
+  selectedTo,
   userPins,
   placingPin,
   onPlacePin,
   onEditPin,
   onRemovePin,
   onRoutePick,
+  onReady,
   onUnavailable,
 }: MapPanelProps) {
   const data = useMemo<FeatureCollection<LineString, LineProperties>>(
@@ -489,32 +580,51 @@ export default function CommuteMap({
             showCompass={basemap === "osm-3d"}
             showFullscreen
           />
+          <MapReadySignal onReady={onReady} />
           <RouteLayers
             data={data}
             playing={playing}
             onRoutePick={placingPin ? undefined : onRoutePick}
           />
           <MapCamera drawing={drawing} request={fitRequest} basemap={basemap} />
-          {drawing.markers.map(({ stop, title, number }) => {
-            const [longitude, latitude] = stopPosition(stop);
-            const label = title ? title + " " + nameOf(stop) : nameOf(stop);
-            return (
-              <MapMarker key={stop} longitude={longitude} latitude={latitude}>
-                <MarkerContent>
-                  <button
-                    type="button"
-                    aria-label={label}
-                    className={number ? "trip-pin" : "map-dot"}
+          <LandmarkPins
+            from={selectedFrom}
+            to={selectedTo}
+            placingPin={placingPin}
+          />
+          {drawing.markers
+            .filter(({ number }) => number)
+            .map(({ stop, number }) => {
+              const [longitude, latitude] = stopPosition(stop);
+              const isFrom = stop === selectedFrom;
+              const isTo = stop === selectedTo;
+              return (
+                <MapMarker
+                  key={stop}
+                  longitude={longitude}
+                  latitude={latitude}
+                >
+                  <MarkerContent
+                    className={
+                      placingPin ? "map-route-stop-content placing-pin" : undefined
+                    }
                   >
-                    {number}
-                  </button>
-                </MarkerContent>
-                <MarkerPopup>
-                  <strong>{label}</strong>
-                </MarkerPopup>
-              </MapMarker>
-            );
-          })}
+                    <button
+                      type="button"
+                      aria-label={`View ${nameOf(stop)} landmark details`}
+                      className={`trip-pin${isFrom ? " from" : ""}${
+                        isTo ? " to" : ""
+                      }`}
+                    >
+                      {number}
+                    </button>
+                  </MarkerContent>
+                  <MarkerPopup closeButton maxWidth="260px">
+                    <LandmarkPopup stop={stop} />
+                  </MarkerPopup>
+                </MapMarker>
+              );
+            })}
           <UserPinLayer
             pins={userPins}
             placingPin={placingPin}

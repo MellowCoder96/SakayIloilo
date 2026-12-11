@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, BusFront, Map, MapPin, Route } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CommutePlanner } from "@/components/commute-planner";
@@ -11,31 +11,42 @@ export function FirstTimeWelcome() {
 
   useEffect(() => {
     if (!loading) return;
-    const timer = window.setTimeout(() => setStarted(true), 3000);
-    return () => window.clearTimeout(timer);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
   }, [loading]);
 
   function startApp() {
     setLoading(true);
+    setStarted(true);
   }
 
-  if (started) return <CommutePlanner />;
+  const finishLoading = useCallback(() => setLoading(false), []);
 
-  if (loading) {
+  if (started) {
     return (
-      <main className="welcome-loading" aria-live="polite">
-        <section className="welcome-loading-card" aria-labelledby="welcome-loading-title">
-          <span className="welcome-brand"><span className="welcome-brand-icon"><BusFront /></span>Sakay <b>Iloilo</b></span>
-          <div className="welcome-loading-icon"><BusFront /></div>
-          <p className="welcome-eyebrow"><MapPin /> YOUR ILOILO COMMUTE, SIMPLIFIED</p>
-          <h1 id="welcome-loading-title">Getting your ride ready.</h1>
-          <p className="welcome-loading-copy">Mapping out your next trip around Iloilo.</p>
-          <div className="welcome-progress" role="progressbar" aria-label="Loading Sakay Iloilo">
-            <span />
+      <>
+        <div aria-hidden={loading} inert={loading}>
+          <CommutePlanner onReady={finishLoading} />
+        </div>
+        {loading && (
+          <div className="welcome-loading" role="status" aria-live="polite">
+            <section className="welcome-loading-card" aria-labelledby="welcome-loading-title">
+              <span className="welcome-brand"><span className="welcome-brand-icon"><BusFront /></span>Sakay <b>Iloilo</b></span>
+              <div className="welcome-loading-icon"><BusFront /></div>
+              <p className="welcome-eyebrow"><MapPin /> YOUR ILOILO COMMUTE, SIMPLIFIED</p>
+              <h1 id="welcome-loading-title">Getting your ride ready.</h1>
+              <p className="welcome-loading-copy">Mapping out your next trip around Iloilo.</p>
+              <div className="welcome-progress" role="progressbar" aria-label="Loading Sakay Iloilo">
+                <span />
+              </div>
+              <p className="welcome-note">Just a moment...</p>
+            </section>
           </div>
-          <p className="welcome-note">Just a moment...</p>
-        </section>
-      </main>
+        )}
+      </>
     );
   }
 
