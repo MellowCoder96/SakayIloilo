@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, AppState, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from "@maplibre/maplibre-react-native";
 import { MapPin } from "lucide-react-native";
-import { Accuracy, hasServicesEnabledAsync, requestForegroundPermissionsAsync, watchPositionAsync, type LocationObjectCoords, type LocationSubscription } from "expo-location";
+import { Accuracy, getForegroundPermissionsAsync, hasServicesEnabledAsync, requestForegroundPermissionsAsync, watchPositionAsync, type LocationObjectCoords, type LocationSubscription } from "expo-location";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Polyline, Text as SvgText } from "react-native-svg";
 import type { FeatureCollection, LineString } from "geojson";
@@ -131,13 +131,15 @@ export function RouteMap({ drawing, description, selectedFrom, selectedTo }: {
 
   useEffect(() => {
     if (!tracking) return;
-    if (!foreground || outline) {
-      setLocationStatus(outline ? "Live location paused until the street map is open." : "Live location is paused.");
+    if (outline) {
+      setLocationStatus("Live location paused until the street map is open.");
       return;
     }
 
+    // Expo pauses and resumes the same native watch as the Android activity changes state.
     let active = true;
     let subscription: LocationSubscription | undefined;
+    let resumeListener: ReturnType<typeof AppState.addEventListener> | undefined;
     setLocationStatus("Finding your location…");
 
     function stopWithMessage(message: string) {
@@ -146,43 +148,63 @@ export function RouteMap({ drawing, description, selectedFrom, selectedTo }: {
       setLocationStatus(message);
     }
 
-    async function startWatching() {
-      try {
-        const permission = await requestForegroundPermissionsAsync();
-        if (!active) return;
-        if (!permission.granted) {
-          stopWithMessage("Allow location access for Sakay Iloilo in Android settings, then try again.");
-          return;
-        }
-        const enabled = await hasServicesEnabledAsync();
-        if (!active) return;
-        if (!enabled) {
-          stopWithMessage("Turn on Location in Android settings, then try again.");
-          return;
-        }
-
-        const watch = await watchPositionAsync(
-          { accuracy: Accuracy.High, timeInterval: 3000, distanceInterval: 5, mayShowUserSettingsDialog: false },
-          ({ coords }) => {
-            if (!active) return;
-            setLocation(coords);
-            setLocationStatus("Live location is on.");
-          },
-          () => { if (active) setLocationStatus("Waiting for a location signal…"); },
-        );
-        if (active) subscription = watch;
-        else watch.remove();
-      } catch {
-        if (active) stopWithMessage("Couldn’t start live location. Check your Android location settings and try again.");
-      }
+    function reportWatchError() {
+      if (active) stopWithMessage("Couldn’t start live location. Check your Android location settings and try again.");
     }
 
-    void startWatching();
+    async function subscribe() {
+      const watch = await watchPositionAsync(
+        { accuracy: Accuracy.High, timeInterval: 3000, distanceInterval: 5, mayShowUserSettingsDialog: false },
+        ({ coords }) => {
+          if (!active || AppState.currentState !== "active") return;
+          setLocation(coords);
+          setLocationStatus("Live location is on.");
+        },
+        () => {
+          if (active && AppState.currentState === "active") setLocationStatus("Waiting for a location signal…");
+        },
+      );
+      if (active) subscription = watch;
+      else watch.remove();
+    }
+
+    async function startWatching() {
+      let permission = await getForegroundPermissionsAsync();
+      if (!active) return;
+      if (!permission.granted && permission.canAskAgain) {
+        permission = await requestForegroundPermissionsAsync();
+      }
+      if (!active) return;
+      if (!permission.granted) {
+        stopWithMessage("Allow location access for Sakay Iloilo in Android settings, then try again.");
+        return;
+      }
+
+      const enabled = await hasServicesEnabledAsync();
+      if (!active) return;
+      if (!enabled) {
+        stopWithMessage("Turn on Location in Android settings, then try again.");
+        return;
+      }
+      if (AppState.currentState === "active") {
+        await subscribe();
+        return;
+      }
+      resumeListener = AppState.addEventListener("change", (state) => {
+        if (state !== "active") return;
+        resumeListener?.remove();
+        resumeListener = undefined;
+        if (active) void subscribe().catch(reportWatchError);
+      });
+    }
+
+    void startWatching().catch(reportWatchError);
     return () => {
       active = false;
+      resumeListener?.remove();
       subscription?.remove();
     };
-  }, [tracking, foreground, outline]);
+  }, [tracking, outline]);
 
   const animated = data.features.some((line) => line.properties.animate);
   const numbered = drawing.markers.filter((marker) => marker.number !== undefined);
