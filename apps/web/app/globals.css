@@ -242,6 +242,19 @@ nav a:hover { background: #eaf0e8; }
 .ride-step { padding: 10px; border: 1px solid var(--edge); border-radius: 10px; background: #f9fbf7; }
 .ride-step h4 { margin: 6px 0 5px; font-size: 13px; font-weight: 800; line-height: 1.4; }
 .ride-step p, .empty-trip { font-size: 12px; line-height: 1.5; color: var(--quiet); margin-top: 5px; }
+.ride-guidance-block, .ride-landmark-guide, .ride-driver-scripts { display: grid; gap: 5px; margin-top: 8px; padding: 9px; border: 1px solid var(--edge); border-radius: 9px; background: #fff; }
+.ride-guidance-block>strong, .ride-landmark-guide>strong { color: var(--forest); font-size: 11px; font-weight: 800; }
+.ride-guidance-block p, .ride-driver-scripts p { margin: 0; }
+.ride-guidance-block p+p { color: var(--ink); }
+.ride-landmark-guide ol { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.ride-landmark-guide li { display: flex; align-items: flex-start; gap: 7px; color: var(--ink); font-size: 11px; line-height: 1.4; }
+.ride-checkpoint-number { display: grid; flex: none; width: 18px; height: 18px; place-items: center; border-radius: 50%; background: #edf2e8; color: var(--forest); font-size: 10px; font-weight: 800; }
+.ride-landmark-guide li.destination .ride-checkpoint-number { background: var(--forest); color: var(--lime); }
+.ride-landmark-guide li>span:last-child { display: grid; gap: 2px; }
+.ride-landmark-guide small { color: var(--quiet); font-size: 10px; }
+.ride-driver-scripts { border-color: #dce8d6; background: #f3f8ef; }
+.ride-driver-scripts strong { color: var(--forest); }
+.ride-route-note { padding: 7px 9px; border-left: 3px solid var(--lime); background: #f3f7ef; }
 .empty-trip a { text-decoration: underline; }
 .source-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 11px; margin-top: 10px; }
 .source-row a { font-size: 12px; font-weight: 750; color: var(--forest); }
