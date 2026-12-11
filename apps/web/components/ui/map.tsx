@@ -18,7 +18,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { X, Minus, Plus, Locate, Maximize, Loader2 } from "lucide-react";
+import { X, Minus, Plus, Locate, Maximize, Square } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { MapLoading } from "@/components/map-loading";
@@ -859,15 +859,15 @@ type MapControlsProps = {
   showZoom?: boolean;
   /** Show compass button to reset bearing (default: false) */
   showCompass?: boolean;
-  /** Show locate button to find user's location (default: false) */
+  /** Show the live location control (default: false) */
   showLocate?: boolean;
   /** Show fullscreen toggle button (default: false) */
   showFullscreen?: boolean;
   /** Additional CSS classes for the controls container */
   className?: string;
-  /** Callback with user coordinates when located */
-  onLocate?: (coords: GeolocationCoordinates) => void;
-  /** Feedback to show near the map when a location request changes state */
+  /** Receives each position, or null when tracking stops */
+  onLocationChange?: (coords: GeolocationCoordinates | null) => void;
+  /** Feedback to show near the map when tracking changes state */
   onLocationStatus?: (message: string) => void;
 };
 
@@ -924,14 +924,12 @@ function MapControls({
   showLocate = false,
   showFullscreen = false,
   className,
-  onLocate,
+  onLocationChange,
   onLocationStatus,
 }: MapControlsProps) {
   const { map, isLoaded } = useMap();
-  const [waitingForLocation, setWaitingForLocation] = useState(false);
-  const locating = useRef(false);
-
-  useEffect(() => () => { locating.current = false; }, []);
+  const [tracking, setTracking] = useState(false);
+  const centered = useRef(false);
 
   const handleZoomIn = useCallback(() => {
     map?.zoomTo(map.getZoom() + 1, { duration: 300 });
@@ -945,8 +943,13 @@ function MapControls({
     map?.resetNorthPitch({ duration: 300 });
   }, [map]);
 
-  const handleLocate = useCallback(() => {
-    if (!map || !isLoaded || locating.current) return;
+  function toggleLocation() {
+    if (tracking) {
+      setTracking(false);
+      onLocationChange?.(null);
+      onLocationStatus?.("Live location is off.");
+      return;
+    }
     if (!window.isSecureContext) {
       onLocationStatus?.("Open this site over HTTPS to use your location.");
       return;
@@ -955,39 +958,63 @@ function MapControls({
       onLocationStatus?.("This browser does not support location.");
       return;
     }
-    locating.current = true;
-    setWaitingForLocation(true);
-    onLocationStatus?.("Finding your location…");
+    centered.current = false;
+    setTracking(true);
+  }
 
-    const finish = () => {
-      if (!locating.current) return false;
-      locating.current = false;
-      setWaitingForLocation(false);
-      return true;
+  useEffect(() => {
+    if (!showLocate || !tracking || !map) return;
+    const geolocation = navigator.geolocation;
+    let stop: (() => void) | undefined;
+
+    function syncVisibility() {
+      if (document.hidden) {
+        stop?.();
+        stop = undefined;
+        onLocationStatus?.("Live location paused while this tab is hidden.");
+        return;
+      }
+      if (stop || !map) return;
+
+      onLocationStatus?.("Finding your location…");
+      let subscribed = true;
+      const id = geolocation.watchPosition(
+        ({ coords }) => {
+          if (!subscribed) return;
+          if (!centered.current) {
+            map.flyTo({ center: [coords.longitude, coords.latitude], zoom: 14, duration: 500 });
+            centered.current = true;
+          }
+          onLocationChange?.(coords);
+          onLocationStatus?.("Live location is on.");
+        },
+        (error) => {
+          if (!subscribed) return;
+          if (error.code === error.PERMISSION_DENIED) {
+            stop?.();
+            stop = undefined;
+            setTracking(false);
+            onLocationChange?.(null);
+            onLocationStatus?.("Allow location access in your browser settings, then try again.");
+          } else {
+            onLocationStatus?.("Waiting for a location signal…");
+          }
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+      );
+      stop = () => {
+        subscribed = false;
+        geolocation.clearWatch(id);
+      };
+    }
+
+    syncVisibility();
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => {
+      stop?.();
+      document.removeEventListener("visibilitychange", syncVisibility);
     };
-
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (!finish()) return;
-        map.flyTo({
-          center: [coords.longitude, coords.latitude],
-          zoom: 14,
-          duration: 500,
-        });
-        onLocate?.(coords);
-        onLocationStatus?.(`Location shown on the map. Accuracy is about ${Math.max(1, Math.round(coords.accuracy))} m.`);
-      },
-      (error) => {
-        if (!finish()) return;
-        if (error.code === error.PERMISSION_DENIED) {
-          onLocationStatus?.("Allow location access in your browser settings, then try again.");
-        } else {
-          onLocationStatus?.("Couldn’t find your location. Check your device’s location settings and try again.");
-        }
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
-    );
-  }, [map, isLoaded, onLocate, onLocationStatus]);
+  }, [showLocate, tracking, map, onLocationChange, onLocationStatus]);
 
   const handleFullscreen = useCallback(() => {
     const container = map?.getContainer();
@@ -1025,12 +1052,12 @@ function MapControls({
       {showLocate && (
         <ControlGroup>
           <ControlButton
-            onClick={handleLocate}
-            label={waitingForLocation ? "Finding your location" : "My location"}
-            disabled={waitingForLocation || !isLoaded}
+            onClick={toggleLocation}
+            label={tracking ? "Stop live location" : "My location"}
+            disabled={!tracking && !isLoaded}
           >
-            {waitingForLocation ? (
-              <Loader2 className="size-4 animate-spin" />
+            {tracking ? (
+              <Square className="size-4 fill-current" />
             ) : (
               <Locate className="size-4" />
             )}

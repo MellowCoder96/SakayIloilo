@@ -582,7 +582,7 @@ export default function CommuteMap({
             showCompass={basemap === "osm-3d"}
             showFullscreen
             showLocate
-            onLocate={setLocation}
+            onLocationChange={setLocation}
             onLocationStatus={setLocationStatus}
           />
           <MapReadySignal onReady={onReady} />
@@ -655,10 +655,10 @@ export default function CommuteMap({
         </Map>
       </div>
       <p
-        role="status"
         className={locationStatus ? "px-4 py-2 text-sm text-muted-foreground" : "sr-only"}
       >
-        {locationStatus}
+        <span role="status">{locationStatus}</span>
+        {location && <> Accuracy about {Math.max(1, Math.round(location.accuracy))} m.</>}
       </p>
     </MapBoundary>
   );

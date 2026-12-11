@@ -199,24 +199,15 @@ function RouteStep({
   index: number;
   total: number;
 }) {
+  const next = ride.landmarks[0] ?? ride.to;
   const jeepney = jeepneyDirectory.find(
     (entry) => entry.number === ride.route.id,
   );
-  const checkpoints = [...ride.landmarks.slice(-2), ride.to];
   const loading =
     ride.route.id === "airport" && ride.from === "sm"
       ? "Ask for the airport van at the SM City transport terminal."
       : (landmarks[ride.from] ??
         "Use a designated loading area near this landmark.");
-  const boardingQuestion =
-    ride.route.vehicle === "shuttle van"
-      ? `Does this shuttle go to ${nameOf(ride.to)}?`
-      : `Maagi ka sa ${nameOf(ride.to)}?`;
-  const dropOffRequest =
-    ride.route.vehicle === "shuttle van"
-      ? `Please let me off at ${nameOf(ride.to)}.`
-      : `Lugar lang, ${nameOf(ride.to)}.`;
-
   return (
     <li className="ride-step">
       <Badge variant="secondary">
@@ -225,60 +216,26 @@ function RouteStep({
           : routeLabel(ride.route)}
       </Badge>
       <h4>
-        {index + 1}. Take the {ride.route.vehicle ?? "jeepney"} toward{" "}
+        {index + 1}. Take a {ride.route.vehicle ?? "jeepney"} toward{" "}
         {ride.direction}
       </h4>
-      <div className="ride-guidance-block">
-        <strong>What to board</strong>
+      {jeepney && (
         <p>
-          <strong>Route name:</strong> {jeepney ? jeepney.name : ride.route.title}
+          <strong>Route name</strong> {jeepney.name}
         </p>
-        <p>
-          <strong>Destination sign:</strong> “{ride.direction}”
-        </p>
-      </div>
+      )}
       <p>
         <strong>Board near {nameOf(ride.from)}.</strong> {loading}
       </p>
-      <div className="ride-landmark-guide">
-        <strong>Landmarks to watch for, in order</strong>
-        <ol>
-          {checkpoints.map((stop, checkpointIndex) => (
-            <li
-              key={stop}
-              className={stop === ride.to ? "destination" : undefined}
-            >
-              <span className="ride-checkpoint-number">
-                {checkpointIndex + 1}
-              </span>
-              <span>
-                {nameOf(stop)}
-                {stop === ride.to && (
-                  <small>
-                    {index < total - 1 ? "Transfer here" : "Your destination"} ·{" "}
-                    {stops[stop][1]}
-                  </small>
-                )}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <div className="ride-driver-scripts">
-        <p>
-          <strong>Confirm before boarding:</strong>{" "}
-          <span>“{boardingQuestion}”</span>
-        </p>
-        <p>
-          <strong>As you approach {nameOf(ride.to)}, say:</strong>{" "}
-          <span>“{dropOffRequest}”</span>
-        </p>
-      </div>
-      {ride.route.note && (
-        <p className="ride-route-note">
-          <strong>Route note:</strong> {ride.route.note}
-        </p>
-      )}
+      <p>
+        Ask “Maagi ka sa {nameOf(next)}?” {ride.route.note}
+      </p>
+      <p>
+        <strong>Get off near {nameOf(ride.to)}.</strong>{" "}
+        {index < total - 1
+          ? "Find the loading area for your next ride."
+          : "Tell the driver this landmark when you board."}
+      </p>
       <div className="source-row">
         <a target="_blank" rel="noopener" href={landmarkMap(ride.from)}>
           Boarding landmark <ExternalLink />

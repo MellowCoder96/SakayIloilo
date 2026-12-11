@@ -8,7 +8,7 @@ Sakay Iloilo is a landmark-based commute planner for Iloilo City. This standalon
 - **Estimate fares and travel time.** Review the road distance, time range, and separate traditional and modernized jeepney fares. Apply a 20% discount where eligible. Ask the dispatcher for shuttle fares.
 - **Know what to ride.** Each ride shows the route number, direction to look for on the signboard, and where to board, transfer, or get off.
 - **Follow the route on a map.** See numbered pins and animated direction dashes. Switch between OpenStreetMap, CARTO, and OpenStreetMap 3D, fit the route, or pause the animation. The bundled route outline works without street tiles.
-- **Find your location.** Tap **My location** on the street map to center it on a blue dot. Sakay Iloilo requests location access while the app is in use and reads your position when you tap the button.
+- **See your live location.** Tap **My location** on the street map. The first GPS fix centers the map, and the blue dot moves as your position changes. Tap **Stop live location** to end the updates. Tracking pauses when the app is in the background and ends when you leave the map.
 - **Save map pins.** Open the Map tab, choose **Add a pin**, and tap a location. Each note is stored on the device and can be edited from My map pins.
 - **Recognize landmarks.** Tap a landmark pin to see its name, district, and offline photo. Highlighted pins show the selected starting point and destination.
 - **Explore jeepneys.** Search the 25-route directory by number, landmark, or older route name. Browse landmark photos and directions for the mapped routes.
