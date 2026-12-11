@@ -81,7 +81,11 @@ function RouteDetail({ selection, onClose, onPlan }: { selection: Selection; onC
       </View>
       <ScrollView contentContainerStyle={ui.stack}>
         <Text accessibilityRole="header" style={ui.title}>{title}</Text>
-        {photo && <Image source={photo} style={styles.landmarkPhoto} resizeMode="cover" accessibilityLabel={entry?.imageAlt} accessible />}
+        {photo && (
+          <View style={styles.landmarkPhotoFrame}>
+            <Image source={photo} style={styles.landmarkPhoto} resizeMode="cover" accessibilityLabel={entry?.imageAlt} accessible />
+          </View>
+        )}
         {entry && <View style={ui.card}>
           <Text accessibilityRole="header" style={ui.heading}>Key landmarks</Text>
           {entry.landmarks.map((landmark) => <View key={landmark} style={ui.row}>
@@ -152,7 +156,8 @@ const styles = StyleSheet.create({
     borderColor: palette.line, borderWidth: 1 },
   routeCopy: { gap: 5 },
   thumbnail: { width: 62, height: 68, borderRadius: 10, backgroundColor: palette.soft },
-  landmarkPhoto: { width: "100%", aspectRatio: 1.8, borderRadius: 16, backgroundColor: palette.soft },
+  landmarkPhotoFrame: { alignSelf: "stretch", aspectRatio: 1.8, overflow: "hidden", borderRadius: 16, backgroundColor: palette.soft },
+  landmarkPhoto: { width: "100%", height: "100%" },
   routeNumber: { color: palette.green, fontSize: 13, fontWeight: "800" },
   detailHeader: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 6 },
   close: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: palette.soft },
